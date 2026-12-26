@@ -24,6 +24,7 @@ import org.arso.wallet.testing.DynamoDbLocal;
 import org.arso.wallet.testing.KafkaLocal;
 import org.arso.wallet.testing.TestLedger;
 import org.arso.wallet.worker.AckedProducer;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,11 +40,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
 
 import static org.arso.wallet.ledger.application.CrashPoint.*;
 import static org.arso.wallet.testing.MetricsAssertions.assertNoIdsInLabels;
@@ -110,7 +111,7 @@ class CompletionServiceTest {
         var payment = pending(List.of("aml", "kyc"));
 
         result(payment, "aml", true, null);
-        assertThat(waitFor(() -> LEDGER.payment(payment.id()).verifications().size() == 1)).isTrue();
+        await(() -> LEDGER.payment(payment.id()).verifications().size() == 1);
         assertThat(LEDGER.payment(payment.id()).status()).isEqualTo(PaymentStatus.PENDING);
         result(payment, "kyc", true, null);
 
@@ -332,23 +333,7 @@ class CompletionServiceTest {
         await(() -> LEDGER.payment(payment.id()).status() == status);
     }
 
-    static void await(BooleanSupplier condition) {
-        assertThat(waitFor(condition)).as("timed out").isTrue();
-    }
-
-    static boolean waitFor(BooleanSupplier condition) {
-        var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) {
-                return false;
-            }
-            try {
-                Thread.sleep(20);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return false;
-            }
-        }
-        return true;
+    static void await(Callable<Boolean> condition) {
+        Awaitility.await().pollInterval(Duration.ofMillis(20)).atMost(Duration.ofSeconds(30)).until(condition);
     }
 }

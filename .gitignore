@@ -8,3 +8,4 @@ build
 kls_database.db
 .run
 /.claude/worktrees/
+bin/

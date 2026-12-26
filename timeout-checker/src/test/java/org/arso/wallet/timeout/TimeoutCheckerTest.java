@@ -34,6 +34,7 @@ import org.arso.wallet.timeout.config.CheckerProperties;
 import org.arso.wallet.worker.AckedProducer;
 import org.arso.wallet.worker.Replay;
 import org.arso.wallet.worker.WorkerPool;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,10 +54,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
 
 import static org.arso.wallet.ledger.application.CrashPoint.AFTER_REJECT;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -395,16 +396,7 @@ class TimeoutCheckerTest {
         await(() -> LEDGER.payment(payment.id()).status() == status);
     }
 
-    static void await(BooleanSupplier condition) {
-        var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-        while (!condition.getAsBoolean()) {
-            assertThat(System.nanoTime()).as("timed out").isLessThan(deadline);
-            try {
-                Thread.sleep(20);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException(e);
-            }
-        }
+    static void await(Callable<Boolean> condition) {
+        Awaitility.await().pollInterval(Duration.ofMillis(20)).atMost(Duration.ofSeconds(30)).until(condition);
     }
 }

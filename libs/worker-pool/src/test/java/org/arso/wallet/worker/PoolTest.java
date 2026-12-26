@@ -16,16 +16,15 @@ import org.arso.wallet.testing.KafkaLocal;
 import org.arso.wallet.testing.TestLedger;
 import org.arso.wallet.worker.WorkerSettings.Dispatch;
 import org.arso.wallet.worker.WorkerSettings.HoldTarget;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
-import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 abstract class PoolTest {
 
@@ -101,12 +100,10 @@ abstract class PoolTest {
         return meters.find(name).counters().stream().mapToDouble(Counter::count).sum();
     }
 
-    static void await(BooleanSupplier condition) {
-        var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-        while (!condition.getAsBoolean()) {
-            assertThat(System.nanoTime()).as("timed out").isLessThan(deadline);
-            pause(Duration.ofMillis(20));
-        }
+    static void await(Callable<Boolean> condition) {
+        // LivenessTest kills a poll thread on purpose; by default Awaitility would fail the wait on that
+        Awaitility.await().dontCatchUncaughtExceptions()
+                .pollInterval(Duration.ofMillis(20)).atMost(Duration.ofSeconds(30)).until(condition);
     }
 
     static void pause(Duration duration) {

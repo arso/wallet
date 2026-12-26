@@ -19,4 +19,5 @@ dependencies {
 
     testImplementation(testFixtures(project(":libs:ledger-core")))
     testImplementation(project(":libs:events"))
+    testImplementation(libs.awaitility)
 }
